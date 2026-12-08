@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>骑行轨迹地图</title>
+<style>
+{{LEAFLET_CSS}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;color:#1c1c1e}
+#app{display:flex;height:100%;position:relative}
+#side{width:320px;flex:0 0 320px;background:#fff;border-right:1px solid #e5e5ea;display:flex;flex-direction:column;z-index:1200;overflow:hidden}
+#side header{padding:18px 18px 12px}
+#side h1{margin:0;font-size:17px;letter-spacing:.5px}
+#side .sub{margin:4px 0 0;font-size:12px;color:#8e8e93}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 18px 12px}
+.kpi{background:#f7f7f9;border-radius:10px;padding:9px 10px}
+.kpi b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:11px;color:#8e8e93}
+.cities{display:flex;gap:6px;padding:0 18px 12px;flex-wrap:wrap}
+.cities button{flex:1;min-width:70px;border:1px solid #e5e5ea;background:#fff;border-radius:999px;padding:7px 10px;font-size:13px;color:#3a3a3c;cursor:pointer;white-space:nowrap}
+.cities button:hover{background:#f2f2f7}
+.cities button.on{background:#1c1c1e;border-color:#1c1c1e;color:#fff;font-weight:600}
+.toolbar{display:flex;gap:8px;padding:0 18px 8px}
+.toolbar button{flex:1;border:1px solid #e5e5ea;background:#fff;border-radius:8px;padding:6px 0;font-size:12px;color:#3a3a3c;cursor:pointer;white-space:nowrap}
+.toolbar button:hover{background:#f2f2f7}
+#btn-add{border:0;background:#007AFF;color:#fff;font-weight:600;font-size:13px;padding:9px 0;border-radius:9px;width:100%;cursor:pointer;box-shadow:0 2px 8px rgba(0,122,255,.25)}
+#btn-add:hover{background:#0a6fd6}
+#list{list-style:none;margin:0;padding:0 10px 10px;overflow-y:auto;flex:1}
+#list li{border-radius:10px;margin-bottom:2px;transition:background .15s;display:flex;align-items:center}
+#list li:hover{background:#f7f7f9}
+.row{display:flex;align-items:center;gap:9px;padding:9px 6px 9px 8px;cursor:pointer;flex:1;min-width:0}
+.row input{margin:0;accent-color:#007AFF;width:15px;height:15px;flex:0 0 auto}
+.chip{width:4px;height:26px;border-radius:2px;flex:0 0 auto}
+.txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.txt b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txt small{font-size:11px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ico{flex:0 0 auto;border:0;background:transparent;color:#b8b8bd;font-size:11px;cursor:pointer;padding:3px 4px;line-height:1;border-radius:5px;font-variant-numeric:tabular-nums}
+.ico:hover{color:#007AFF;background:#eef4ff}
+.ico.del:hover{color:#FF3B30;background:#ffeef0}
+.off .txt,.off .chip{opacity:.35}
+#side footer{padding:10px 18px 14px;font-size:10.5px;color:#c7c7cc;line-height:1.6;border-top:1px solid #f2f2f7}
+#map{flex:1;background:#e9e9ee}
+#switcher{position:absolute;right:12px;top:12px;z-index:1100;display:flex;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.16);overflow:hidden}
+#switcher button{border:0;background:transparent;padding:8px 14px;font-size:12.5px;color:#3a3a3c;cursor:pointer}
+#switcher button.on{background:#007AFF;color:#fff;font-weight:600}
+#toggle{display:none}
+#toast{position:absolute;left:50%;bottom:26px;transform:translate(-50%,14px);background:#1c1c1e;color:#fff;font-size:12.5px;padding:9px 16px;border-radius:20px;opacity:0;pointer-events:none;transition:.25s;z-index:1500;max-width:78%;text-align:center}
+#toast.show{opacity:.95;transform:translate(-50%,0)}
+#toast.bad{background:#c92a2a}
+#drop{position:absolute;inset:0;z-index:1400;background:rgba(0,122,255,.08);border:3px dashed #007AFF;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:16px;color:#007AFF;font-weight:600;opacity:0;pointer-events:none;transition:.15s}
+#drop.show{opacity:1}
+.leaflet-popup-content{margin:12px 14px;font-family:inherit}
+.pop h3{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:7px}
+.pop .dot{width:9px;height:9px;border-radius:50%}
+.pop div.r{display:flex;justify-content:space-between;gap:20px;font-size:12px;padding:2px 0}
+.pop div.r span{color:#8e8e93}
+.pop div.r b{font-variant-numeric:tabular-nums}
+@media (max-width:900px){
+  #side{position:absolute;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 24px rgba(0,0,0,.18);width:300px;flex-basis:300px}
+  #side.open{transform:none}
+  #toggle{display:block;position:absolute;left:12px;top:12px;z-index:1300;border:0;background:#fff;border-radius:10px;padding:9px 13px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.18);cursor:pointer}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header>
+      <h1>骑行轨迹地图</h1>
+      <p class="sub" id="range"></p>
+    </header>
+    <div class="cities" id="cities"></div>
+    <section class="kpis">
+      <div class="kpi"><b id="k-count"></b><span>骑行次数</span></div>
+      <div class="kpi"><b id="k-km"></b><span>总里程</span></div>
+      <div class="kpi"><b id="k-h"></b><span>骑行时长</span></div>
+      <div class="kpi"><b id="k-m"></b><span>累计爬升</span></div>
+    </section>
+    <div class="toolbar"><button id="btn-add">＋ 添加轨迹（FIT / GPX）</button></div>
+    <div class="toolbar">
+      <button id="btn-all">全选</button>
+      <button id="btn-none">全不选</button>
+      <button id="btn-fit">看全部</button>
+      <button id="btn-export" style="display:none">导出新增</button>
+    </div>
+    <ul id="list"></ul>
+    <footer>点击轨迹看详情 · 勾选控制显示 · ◎ 定位<br>上传后可点 WGS/GCJ 纠正偏移 · 可直接拖文件进来<br>底图 © 高德地图（GCJ-02）</footer>
+  </aside>
+  <main id="map"></main>
+  <div id="switcher"><button class="on" data-b="vec">矢量</button><button data-b="sat">卫星</button></div>
+  <button id="toggle">☰ 列表</button>
+  <div id="toast"></div>
+  <div id="drop">松开即可添加轨迹</div>
+  <input type="file" id="file-input" accept=".fit,.FIT,.gpx,.GPX" multiple hidden>
+</div>
+<script>{{LEAFLET_JS}}</script>
+<script>{{FIT_JS}}</script>
+<script>window.RIDE_DATA = {{DATA}};</script>
+<script>{{APP_JS}}</script>
+</body>
+</html>
